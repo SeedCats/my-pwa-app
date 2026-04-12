@@ -152,7 +152,7 @@
     "noPatientMessages": "No messages found for this user",
     "refresh": "Refresh",
     "deleteChatHistory": "Delete Chat History",
-    "statsAllTime": "All Day",
+    "statsAllTime": "All Time",
     "removeOutdated": "Remove Outdated",
     "confirmRemoveOutdated": "Are you sure you want to remove all outdated availability slots?"
   },

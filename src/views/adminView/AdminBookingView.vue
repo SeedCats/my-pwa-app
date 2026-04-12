@@ -10,7 +10,7 @@
         <!-- ── Stats Overview ──────────────────────────────────────── -->
         <div class="mb-8 flex flex-col gap-4">
 
-          <!-- All Day (Top Full Width) -->
+          <!-- All Time (Top Full Width) -->
           <div class="rounded-xl border shadow-sm overflow-hidden" :class="[themeClasses.cardBackground, themeClasses.border]">
             <div class="flex items-center gap-2.5 px-4 py-3 border-b" :class="themeClasses.border">
               <div class="w-7 h-7 rounded-lg bg-teal-600 flex items-center justify-center shrink-0">
@@ -770,7 +770,7 @@ const loadBookings = async () => {
 
 // ── Availability Calendar ──────────────────────────────────────────────────
 const CAL_TIME_SLOTS = [
-  'All day', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
+  '08:00', '08:30', '09:00', '09:30', '10:00', '10:30',
   '11:00', '11:30', '12:00',
   '14:00', '14:30', '15:00', '15:30', '16:00', '16:30',
   '17:00', '17:30', "18:00", "18:30", "19:00"
