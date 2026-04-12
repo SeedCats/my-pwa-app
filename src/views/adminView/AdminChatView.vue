@@ -671,6 +671,44 @@ const loadMessagesSilent = async () => {
   }
 }
 
+const loadAssignedUsersSilent = async () => {
+  try {
+    const response = await fetchAdminChatUsers()
+    const fetchedUsers = (response?.users || []).map((user) => ({
+      id: user.userId || user.id || user._id,
+      name: user.name || user.email || 'User',
+      email: user.email || '',
+      icon: user.icon || null,
+      unreadCount: user.unreadCount || 0,
+      lastMessage: user.lastMessage,
+      lastMessageTime: user.lastMessageTime
+    }))
+
+    fetchedUsers.forEach(u => {
+      if (selectedUser.value && String(u.id) === String(selectedUser.value.id)) {
+        u.unreadCount = 0 
+      }
+    })
+
+    const queryUserId = route.query.userId
+    if (queryUserId && !fetchedUsers.find(u => String(u.id) === String(queryUserId))) {
+      const userToSelect = users.value.find(u => String(u.id) === String(queryUserId))
+      if (userToSelect) {
+        fetchedUsers.unshift(userToSelect)
+      }
+    }
+    
+    users.value = fetchedUsers
+  } catch (error) {
+    // ignore
+  }
+}
+
+const silentPoll = async () => {
+  await loadAssignedUsersSilent()
+  await loadMessagesSilent()
+}
+
 const sendMessage = async () => {
   if ((!newMessage.value.trim() && !selectedFile.value) || !selectedUser.value || isSending.value) return
 
@@ -703,7 +741,7 @@ const sendMessage = async () => {
 onMounted(async () => {
   await loadProfile()
   await loadAssignedUsers()
-  pollingInterval = setInterval(loadMessagesSilent, 3000)
+  pollingInterval = setInterval(silentPoll, 3000)
 })
 
 onUnmounted(() => {
