@@ -422,7 +422,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTheme } from '../../composables/useTheme'
 import { useLanguage } from '../../composables/useLanguage'
@@ -447,6 +447,7 @@ const selectedFile = ref(null)
 const fileInputRef = ref(null)
 const receiverIcon = ref(null)
 const adminIcon = ref(null)
+let pollingInterval = null
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -654,6 +655,22 @@ const downloadFile = async (messageId, fileName) => {
   }
 }
 
+const loadMessagesSilent = async () => {
+  if (!selectedUser.value) return
+  try {
+    const response = await fetchAdminChatHistory(selectedUser.value.id, selectedUser.value.id)
+    if (response?.messages) {
+      const oldLength = messages.value.length
+      messages.value = response.messages
+      if (messages.value.length > oldLength) {
+        scrollToBottom()
+      }
+    }
+  } catch (error) {
+    // ignore
+  }
+}
+
 const sendMessage = async () => {
   if ((!newMessage.value.trim() && !selectedFile.value) || !selectedUser.value || isSending.value) return
 
@@ -686,6 +703,11 @@ const sendMessage = async () => {
 onMounted(async () => {
   await loadProfile()
   await loadAssignedUsers()
+  pollingInterval = setInterval(loadMessagesSilent, 3000)
+})
+
+onUnmounted(() => {
+  if (pollingInterval) clearInterval(pollingInterval)
 })
 
 watch(() => route.query.userId, async (newUserId) => {

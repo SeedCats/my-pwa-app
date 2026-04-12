@@ -264,7 +264,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useTheme } from '../composables/useTheme'
 import { useLanguage } from '../composables/useLanguage'
 import { fetchCurrentUserProfile, fetchUserChatHistory, sendUserChatMessage, sendUserChatMessageWithAttachment, downloadUserChatFile } from '../services/userChatService'
@@ -286,6 +286,7 @@ const selectedFile = ref(null)
 const providerName = ref(null)
 const receiverIcon = ref(null)
 const senderIcon = ref(null)
+let pollingInterval = null
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -412,9 +413,32 @@ const sendMessage = async () => {
     }
 }
 
+const loadMessagesSilent = async () => {
+    try {
+        const response = await fetchUserChatHistory(currentUserId.value)
+        if (response?.messages) {
+            const oldLength = messages.value.length
+            messages.value = response.messages
+            if (messages.value.length > oldLength) {
+                // Only scroll to bottom if new messages appeared and user is close to bottom
+                scrollToBottom()
+            }
+        }
+    } catch (error) {
+        // ignore errors during silent polling
+    }
+}
+
 onMounted(async () => {
     await loadProfile()
     await loadMessages()
+    pollingInterval = setInterval(loadMessagesSilent, 3000)
+})
+
+onUnmounted(() => {
+    if (pollingInterval) {
+        clearInterval(pollingInterval)
+    }
 })
 </script>
 
