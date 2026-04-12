@@ -226,6 +226,7 @@ import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useTheme } from '../../composables/useTheme'
 import { fetchBookings } from '../../services/bookingService'
+import { fetchWithAuth } from '../../utils/fetchWithAuth'
 
 const Doughnut = defineAsyncComponent(async () => {
   const [chartJs, vueChartjs] = await Promise.all([
