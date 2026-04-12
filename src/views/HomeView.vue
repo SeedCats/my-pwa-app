@@ -925,7 +925,7 @@ const loadBMIData = async () => {
   const userId = viewedUserId.value
   // Use cache immediately if offline
   if (!userId && (!navigator.onLine || showOfflineBanner.value)) {
-    const cached = getCachedBmiData()
+    const cached = await getCachedBmiData()
     if (cached) {
       showingCachedData.value = true
       bmiData.value = cached
@@ -949,13 +949,13 @@ const loadBMIData = async () => {
     } : { bmi: null, category: '', height: null, weight: null, age: null }
 
     bmiData.value = result
-    if (!userId && result.bmi) setCachedBmiData(result)  // Cache only for current user when valid
+    if (!userId && result.bmi) await setCachedBmiData(result)  // Cache only for current user when valid
     if (data && data.bmi) showingCachedData.value = false
   } catch (error) {
     console.error('Failed to load BMI data:', error)
     
     // Try to load from cache when network fails
-    const cached = getCachedBmiData()
+    const cached = await getCachedBmiData()
     if (cached && cached.bmi) {
       console.log('Loading BMI data from offline cache')
       showingCachedData.value = true
@@ -1290,7 +1290,7 @@ const loadAvailableDates = async () => {
   const userId = viewedUserId.value
   // Use cache immediately if offline
   if (!userId && (!navigator.onLine || showOfflineBanner.value)) {
-    const cached = getCachedHeartRateDates()
+    const cached = await getCachedHeartRateDates()
     if (cached) {
       showingCachedData.value = true
       availableDates.value = cached
@@ -1315,7 +1315,7 @@ const loadAvailableDates = async () => {
 
     if (response.success && response.data.dates && response.data.dates.length > 0) {
       availableDates.value = response.data.dates
-      if (!userId) setCachedHeartRateDates(response.data.dates)  // Cache the result only for current user
+      if (!userId) await setCachedHeartRateDates(response.data.dates)  // Cache the result only for current user
       showingCachedData.value = false
       hasHeartRateData.value = true
       // Set the most recent date as default
@@ -1336,7 +1336,7 @@ const loadAvailableDates = async () => {
     console.error('Error loading available dates:', error)
     
     // Try to load from cache when network fails (even for admin viewing other users)
-    const cached = getCachedHeartRateDates()
+    const cached = await getCachedHeartRateDates()
     if (cached && cached.length > 0) {
       console.log('Loading heart rate dates from offline cache')
       showingCachedData.value = true
@@ -1361,7 +1361,7 @@ const loadAvailableDates = async () => {
 // Load available stress dates (cache-aware)
 const loadAvailableStressDates = async () => {
   // Check cache first
-  const cached = getCachedStressDates()
+  const cached = await getCachedStressDates()
   if (cached) {
     availableStressDates.value = cached
     hasStressData.value = cached.length > 0
@@ -1377,18 +1377,12 @@ const loadAvailableStressDates = async () => {
     return false
   }
 
-  // offline banner check removed
-  /* if (showOfflineBanner.value) {
-    hasStressData.value = availableStressDates.value.length > 0
-    return hasStressData.value
-  } */
-
   try {
     const userId = viewedUserId.value
     const response = await getStressDates({ userId })
     if (response.success && response.data && Array.isArray(response.data.dates) && response.data.dates.length > 0) {
       availableStressDates.value = response.data.dates
-      if (!userId) setCachedStressDates(response.data.dates)
+      if (!userId) await setCachedStressDates(response.data.dates)
       showingCachedData.value = false
       hasStressData.value = true
       selectedStressDate.value = response.data.dates[0]
@@ -1405,7 +1399,7 @@ const loadAvailableStressDates = async () => {
     console.error('Error loading available stress dates:', error)
     
     // Try to load from cache when network fails
-    const cachedFallback = getCachedStressDates()
+    const cachedFallback = await getCachedStressDates()
     if (cachedFallback && cachedFallback.length > 0) {
       console.log('Loading stress dates from offline cache')
       showingCachedData.value = true
@@ -1433,7 +1427,7 @@ const loadHeartRateData = async () => {
     isHeartRateLoading.value = true
 
     // OPTIMISTIC RENDER: Instantly show cached visualization before fetching fresh data
-    const cached = getCachedHeartRateRecord(selectedDate.value)
+    const cached = await getCachedHeartRateRecord(selectedDate.value)
     if (!userId && cached) {
       showingCachedData.value = true
       heartRateData.value = cached.hourlyData
@@ -1457,7 +1451,7 @@ const loadHeartRateData = async () => {
         const record = response.data.records[0]  // One document per day        
 
         // Cache the record for offline use (only for current user)
-        if (!userId) setCachedHeartRateRecord(selectedDate.value, record)       
+        if (!userId) await setCachedHeartRateRecord(selectedDate.value, record)       
         showingCachedData.value = false
 
       // Use aggregated hourly data directly
@@ -1516,7 +1510,7 @@ const loadHeartRateData = async () => {
     console.error('Error loading heart rate data:', error)
     
     // Try to load from cache when network fails
-    const cached = getCachedHeartRateRecord(selectedDate.value)
+    const cached = await getCachedHeartRateRecord(selectedDate.value)
     if (cached) {
       console.log('Loading heart rate data from offline cache')
       showingCachedData.value = true
@@ -1593,7 +1587,7 @@ const loadStressData = async (date) => {
       const record = response.data.records[0]
       
       // Cache the record for offline use (only for current user)
-      if (!userId) setCachedStressRecord(useDate, record)
+      if (!userId) await setCachedStressRecord(useDate, record)
       showingCachedData.value = false
       
       stressData.value = record.hourlyData || []
@@ -1616,7 +1610,7 @@ const loadStressData = async (date) => {
     console.error('Error loading stress data:', err)
     
     // Try to load from cache when network fails
-    const cached = getCachedStressRecord(useDate)
+    const cached = await getCachedStressRecord(useDate)
     if (cached) {
       console.log('Loading stress data from offline cache')
       showingCachedData.value = true
@@ -1719,7 +1713,7 @@ const forceReloadStressData = async () => {
     const userId = viewedUserId.value
     const response = await getStressDates({ userId })
     if (response.success && response.data.dates && response.data.dates.length > 0) {
-      if (!userId) setCachedStressDates(response.data.dates)
+      if (!userId) await setCachedStressDates(response.data.dates)
       hasStressData.value = true
       // If current selected date is not set or not in list, set the latest
       if (!selectedStressDate.value || !response.data.dates.includes(selectedStressDate.value)) {
@@ -1945,10 +1939,10 @@ const forceReloadBMIData = async () => {
     } : { bmi: null, category: '', height: null, weight: null, age: null }
 
     bmiData.value = result
-    if (!userId && result.bmi) setCachedBmiData(result)
+    if (!userId && result.bmi) await setCachedBmiData(result)
   } catch (error) {
     console.error('Failed to force load BMI data:', error)
-    const cached = getCachedBmiData()
+    const cached = await getCachedBmiData()
     if (cached && cached.bmi) {
       showingCachedData.value = true
       bmiData.value = cached
@@ -1967,7 +1961,7 @@ const forceReloadHeartRateData = async () => {
     const response = await getHeartRateDates({ userId })
     if (response.success && response.data.dates && response.data.dates.length > 0) {
       availableDates.value = response.data.dates
-      if (!userId) setCachedHeartRateDates(response.data.dates)
+      if (!userId) await setCachedHeartRateDates(response.data.dates)
       hasHeartRateData.value = true
       selectedDate.value = response.data.dates[0]
       currentDate.value = formatDateForDisplay(response.data.dates[0])

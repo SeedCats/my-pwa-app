@@ -78,10 +78,66 @@ export const checkAuth = async (forceRefresh = false) => {
   }
 }
 
-// Generic cached getter that checks memory then localStorage
-const getCached = (stateKey, lastLoadKey, lsKey, dataField = 'data') => {
+const DB_NAME = 'my_pwa_cache';
+const STORE_NAME = 'cache_store';
+
+const openDB = () => new Promise((resolve, reject) => {
+  const req = indexedDB.open(DB_NAME, 1);
+  req.onupgradeneeded = () => {
+    req.result.createObjectStore(STORE_NAME);
+  };
+  req.onsuccess = () => resolve(req.result);
+  req.onerror = () => reject(req.error);
+});
+
+const getIDB = async (key) => {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    return null;
+  }
+};
+
+const setIDB = async (key, value) => {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.put(value, key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    // ignore
+  }
+};
+
+const removeIDB = async (key) => {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.delete(key);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {}
+};
+
+// Generic cached getter that checks memory then indexDB
+const getCached = async (stateKey, lastLoadKey, lsKey, dataField = 'data') => {
+  if (state.user?.role !== 'user') return null
   if (state[stateKey] && isCacheValid(state[lastLoadKey], DATA_CACHE_DURATION)) return state[stateKey]
-  const entry = getLS(lsKey)
+  const entry = await getIDB(lsKey)
   if (entry && Date.now() - entry.ts < OFFLINE_CACHE_DURATION) {
     state[stateKey] = entry[dataField]
     state[lastLoadKey] = entry.ts
@@ -90,10 +146,11 @@ const getCached = (stateKey, lastLoadKey, lsKey, dataField = 'data') => {
   return null
 }
 
-const setCached = (stateKey, lastLoadKey, lsKey, value, dataField = 'data') => {
+const setCached = async (stateKey, lastLoadKey, lsKey, value, dataField = 'data') => {
+  if (state.user?.role !== 'user') return
   state[stateKey] = value
   state[lastLoadKey] = Date.now()
-  setLS(lsKey, { ts: state[lastLoadKey], [dataField]: value })
+  await setIDB(lsKey, { ts: state[lastLoadKey], [dataField]: value })
 }
 
 export const getCachedBmiData = () => getCached('bmiData', 'lastBmiLoad', 'bmiData')
@@ -105,32 +162,48 @@ export const setCachedHeartRateDates = (dates) => setCached('heartRateDates', 'l
 export const getCachedStressDates = () => getCached('stressDates', 'lastStressDatesLoad', 'stressDates', 'dates')
 export const setCachedStressDates = (dates) => setCached('stressDates', 'lastStressDatesLoad', 'stressDates', dates, 'dates')
 
-export const getCachedHeartRateRecord = (date) => {
-  const entry = getLS(`hr:${date}`)
+export const getCachedHeartRateRecord = async (date) => {
+  if (state.user?.role !== 'user') return null
+  const entry = await getIDB(`hr:${date}`)
   return entry && Date.now() - entry.ts < OFFLINE_CACHE_DURATION ? entry.record : null
 }
-export const setCachedHeartRateRecord = (date, record) => setLS(`hr:${date}`, { ts: Date.now(), record })
+export const setCachedHeartRateRecord = async (date, record) => {
+  if (state.user?.role !== 'user') return
+  await setIDB(`hr:${date}`, { ts: Date.now(), record })
+}
 
-export const getCachedStressRecord = (date) => {
-  const entry = getLS(`stress:${date}`)
+export const getCachedStressRecord = async (date) => {
+  if (state.user?.role !== 'user') return null
+  const entry = await getIDB(`stress:${date}`)
   return entry && Date.now() - entry.ts < OFFLINE_CACHE_DURATION ? entry.record : null
 }
-export const setCachedStressRecord = (date, record) => setLS(`stress:${date}`, { ts: Date.now(), record })
+export const setCachedStressRecord = async (date, record) => {
+  if (state.user?.role !== 'user') return
+  await setIDB(`stress:${date}`, { ts: Date.now(), record })
+}
 
-export const invalidateBmiCache = () => { state.bmiData = null; state.lastBmiLoad = 0; removeLS('bmiData') }
-export const invalidateHeartRateCache = () => { state.heartRateDates = null; state.lastHeartRateDatesLoad = 0; removeLS('heartRateDates') }
-export const invalidateStressCache = () => { state.stressDates = null; state.lastStressDatesLoad = 0; removeLS('stressDates') }
+export const invalidateBmiCache = async () => { state.bmiData = null; state.lastBmiLoad = 0; await removeIDB('bmiData') }
+export const invalidateHeartRateCache = async () => { state.heartRateDates = null; state.lastHeartRateDatesLoad = 0; await removeIDB('heartRateDates') }
+export const invalidateStressCache = async () => { state.stressDates = null; state.lastStressDatesLoad = 0; await removeIDB('stressDates') }
 
-export const clearAllCaches = () => {
+export const clearAllCaches = async () => {
   Object.assign(state, { isAuthenticated: false, user: null, bmiData: null, heartRateDates: null, stressDates: null, lastAuthCheck: Date.now(), lastBmiLoad: 0, lastHeartRateDatesLoad: 0, lastStressDatesLoad: 0 })
   setLS('isAuth', false)
   localStorage.removeItem('token')
-  removeLS('bmiData'); removeLS('heartRateDates'); removeLS('stressDates')
+  await removeIDB('bmiData'); await removeIDB('heartRateDates'); await removeIDB('stressDates')
   try {
-    Object.keys(localStorage)
-      .filter(k => k.startsWith(LS_PREFIX + 'hr:') || k.startsWith(LS_PREFIX + 'stress:'))
-      .forEach(k => localStorage.removeItem(k))
-  } catch (e) { console.warn('Failed to clear localStorage records:', e) }
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAllKeys();
+    req.onsuccess = () => {
+      req.result.forEach(k => {
+        if (k.startsWith('hr:') || k.startsWith('stress:')) {
+          store.delete(k);
+        }
+      });
+    };
+  } catch (e) { console.warn('Failed to clear IDB records:', e) }
 }
 
 export const hasRole = (role) => state.user?.role === role

@@ -507,11 +507,12 @@ watch(() => ({ ...aiSettings }), (nv) => {
     try { localStorage.setItem('aiSettings', JSON.stringify(nv)) } catch (e) { /* ignore */ }
 }, { deep: true })
 
-// Generate suggested prompts based on user health data
-const suggestedPrompts = computed(() => {
-    const bmiData = getCachedBmiData()
-    const heartRateDates = getCachedHeartRateDates()
-    const stressDates = getCachedStressDates()
+const suggestedPrompts = ref([])
+
+onMounted(async () => {
+    const bmiData = await getCachedBmiData()
+    const heartRateDates = await getCachedHeartRateDates()
+    const stressDates = await getCachedStressDates()
 
     // Only show prompts if there's actual health data available
     const hasBmiData = bmiData && bmiData.bmi
@@ -519,7 +520,8 @@ const suggestedPrompts = computed(() => {
     const hasStressData = stressDates && stressDates.length > 0
 
     if (!hasBmiData && !hasHeartRateData && !hasStressData) {
-        return [] // No prompts if no health data
+        suggestedPrompts.value = [] // No prompts if no health data
+        return
     }
 
     const bmiPrompts = []
@@ -560,7 +562,7 @@ const suggestedPrompts = computed(() => {
     // Combine prompts: BMI + Heart Rate + Stress (max 4 shown)
     const allPrompts = [...bmiPrompts, ...heartRatePrompts, ...stressPrompts]
 
-    return allPrompts.slice(0, 6) // Show max 6 prompts
+    suggestedPrompts.value = allPrompts.slice(0, 6) // Show max 6 prompts
 })
 
 // Use a suggested prompt
@@ -579,9 +581,9 @@ const usePrompt = async (prompt) => {
 
     // Build health data context to append to the prompt
     const healthContext = []
-    const bmiData = getCachedBmiData()
-    const heartRateDates = getCachedHeartRateDates()
-    const stressDates = getCachedStressDates()
+    const bmiData = await getCachedBmiData()
+    const heartRateDates = await getCachedHeartRateDates()
+    const stressDates = await getCachedStressDates()
 
     // small helper to compute heart rate stats
     const computeHeartStats = (hourly) => {
@@ -1519,10 +1521,11 @@ const startNewChat = async () => {
 const loadHealthData = async () => {
     try {
         // Load BMI data if not cached
-        if (!getCachedBmiData()) {
+        const bmiCached = await getCachedBmiData()
+        if (!bmiCached) {
             try {
                 const { success, data } = await getLatestBMIRecord()
-                if (success && data) {
+                if (success && data && data.bmi) {
                     const bmiResult = {
                         bmi: data.bmi,
                         category: data.category,
@@ -1532,7 +1535,7 @@ const loadHealthData = async () => {
                         createdAt: data.createdAt,
                         updatedAt: data.updatedAt
                     }
-                    setCachedBmiData(bmiResult)
+                    await setCachedBmiData(bmiResult)
                 }
             } catch (error) {
                 // No BMI data available
@@ -1540,11 +1543,12 @@ const loadHealthData = async () => {
         }
 
         // Load heart rate dates if not cached
-        if (!getCachedHeartRateDates()) {
+        const hrCached = await getCachedHeartRateDates()
+        if (!hrCached) {
             try {
                 const response = await getHeartRateDates()
-                if (response.success && response.data.dates && response.data.dates.length > 0) {
-                    setCachedHeartRateDates(response.data.dates)
+                if (response && response.success && response.data && response.data.dates && response.data.dates.length > 0) {
+                    await setCachedHeartRateDates(response.data.dates)
                 }
             } catch (error) {
                 // No heart rate data available
@@ -1552,11 +1556,13 @@ const loadHealthData = async () => {
         }
 
         // Load stress dates if not cached (so suggested stress prompts appear without a full page refresh)
-        if (!getCachedStressDates()) {
+        const stressCached = await getCachedStressDates()
+        if (!stressCached) {
             try {
                 const sResp = await getStressDates()
-                if (sResp && sResp.success && Array.isArray(sResp.data.dates) && sResp.data.dates.length > 0) {
-                    setCachedStressDates(sResp.data.dates)
+                // Use getStressStats if dates missing but don't overwrite if it doesn't work out
+                if (sResp && sResp.success && sResp.data && Array.isArray(sResp.data.dates) && sResp.data.dates.length > 0) {
+                    await setCachedStressDates(sResp.data.dates)
                 }
             } catch (error) {
                 // No stress data available
@@ -1571,11 +1577,11 @@ const loadHealthData = async () => {
 const forceReloadStressDates = async () => {
     try {
         const sResp = await getStressDates()
-        if (sResp && sResp.success && Array.isArray(sResp.data.dates) && sResp.data.dates.length > 0) {
-            setCachedStressDates(sResp.data.dates)
+        if (sResp && sResp.success && sResp.data && Array.isArray(sResp.data.dates) && sResp.data.dates.length > 0) {
+            await setCachedStressDates(sResp.data.dates)
         } else {
             // If no dates returned, clear cached value to avoid stale prompts
-            setCachedStressDates([])
+            await setCachedStressDates([])
         }
     } catch (error) {
         console.error('Failed to reload stress dates:', error)
