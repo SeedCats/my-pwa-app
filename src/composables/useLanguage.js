@@ -1,4 +1,5 @@
 import { useI18n } from 'vue-i18n'
+import { loadLocaleMessages } from '../i18n'
 
 export function useLanguage() {
   const { locale, t } = useI18n()
@@ -8,7 +9,8 @@ export function useLanguage() {
     { code: 'zh', name: '中文', flag: '🇨🇳' }
   ]
 
-  const changeLanguage = (lang) => {
+  const changeLanguage = async (lang) => {
+    await loadLocaleMessages(lang)
     locale.value = lang
     localStorage.setItem('language', lang)
   }
